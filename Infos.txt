@@ -1,0 +1,20 @@
+# Build:
+# dotnet publish --configuration Release -r linux-x64 --self-contained false -o .\bin\Release\net6.0\ --no-restore
+docker build -t taskengine -f Dockerfile .
+
+Build-Steps: (Done in Dockerfile)
+=============
+	1.) $TargetOS="linux-x64"	# linux-musl-x64
+	2.) dotnet build --configuration Release --no-self-contained -r $TargetOS
+	3.) dotnet publish --configuration Release -r $TargetOS --self-contained false --no-restore -o .\bin\Release\net6.0\$TargetOS\
+
+
+Docker Build-Machine:
+=====================
+cd /Development/TaskEngine/TaskEngine
+docker rmi taskengine
+docker build -t taskengine -f Dockerfile .
+
+docker rmi private-repository-k8s.default.svc.k8.postag.intern:5000/network-web:release --force
+docker tag network-web private-repository-k8s.default.svc.k8.postag.intern:5000/taskengine:release
+docker push private-repository-k8s.default.svc.k8.postag.intern:5000/taskengine:release

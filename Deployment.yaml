@@ -1,0 +1,146 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taskengine
+  namespace: network
+spec:
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: taskengine
+    spec:
+      containers:
+      - name: uploader
+        image: your-registry/network/taskengine:0.0.1
+        env:
+        - name: HTTP_PORT
+          value: "8080"
+        - name: HTTPS_PORT
+          value: "8443"
+        - name: CERT_DIR
+          value: "/etc/tls" # Matches the volume mount path below
+        - name: UPLOAD_DIR
+          value: "/uploads" # Matches the volume mount path below
+        - name: MAX_FILE_SIZE_BYTES
+          value: "104857600" # 100 MB
+        - name: MAX_CONCURRENT_PROCESSES
+          value: "4"
+        - name: KESTREL_MAX_CONCURRENT_CONNECTIONS
+          value: "100"
+        - name: KESTREL_LIMITS_MAX_REQUESTS_PER_CONNECTION
+          value: "100"
+        - name: KESTREL_KEEP_ALIVE_SECONDS
+          value: "120"
+        - name: KESTREL_MAX_REQUEST_BODY_SIZE
+          value: "104857600" # 100 MB
+        - name: KESTREL_LIMITS_MAX_RESPONSE_BODY_SIZE
+          value: "104857600" # 100 MB
+        - name: KESTREL_LIMITS_MAX_REQUEST_BODY_SIZE
+          value: "104857600" # 100 MB
+        - name: TASKENGINE__MAXRUNTIME
+          value: "3600"
+        - name: TASKENGINE__MAXALLOWEDRUNTIME
+          value: "86400" # 24 hours
+        - name: TASKENGINE__HOUSEKEEPINGINTERVAL
+          value: "00:10:00"
+        - name: TASKENGINE__TASKRETENTIONPERIOD
+          value: "2.00:00:00"
+        - name: TASKENGINE__BASEPATHS__0
+          value: "/scripts"
+        - name: TASKENGINE__ALLOWEDRUNTIMES__perl
+          value: "/usr/bin/perl"
+        - name: TASKENGINE__ALLOWEDRUNTIMES__python3
+          value: "/usr/bin/python3"
+        - name: TASKENGINE__ALLOWEDRUNTIMES__pws
+          value: "/usr/local/bin/pws"
+        - name: TASKENGINE__PREDEFINEDCOMMANDS__snmp-discover
+          value: "/scripts/snmp-discover.sh"
+        - name: TASKENGINE__PREDEFINEDCOMMANDS__ping-test
+          value: "/scripts/ping-test.sh"
+        - name: ELASTICSEARCH_URI
+          value: "http://localhost:9200"
+        - name: ELASTIC_INDEX_PREFIX
+          value: "logs-taskengine"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://otel-collector:4317"
+        - name: ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: taskengine-auth
+              key: admin-username
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: taskengine-auth
+              key: admin-password
+        - name: VIEWER_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: taskengine-auth
+              key: viewer-username
+        - name: VIEWER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: taskengine-auth
+              key: viewer-password
+        - name: OIDC_AUTHORITY
+          value: ""
+        - name: OIDC_AUDIENCE
+          value: ""
+        - name: OIDC_ROLE_CLAIM
+          value: "role"
+        - name: OIDC_REQUIRE_HTTPS_METADATA
+          value: "true"
+        - name: OIDC_SKIP_TLS_VERFY
+          value: "false"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: "/etc/tls"
+          readOnly: true
+        - name: upload-storage
+          mountPath: "/uploads"
+        - name: dst-storage
+          mountPath: "/dst-dir"
+        livenessProbe:
+          httpGet:
+            path: /healthz/live
+            port: 8080        # Matches your HTTP_PORT configuration
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /healthz/ready
+            port: 8080        # Matches your HTTP_PORT configuration
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: taskeingine-tls-secret
+      - name: upload-storage
+        emptyDir: {}
+      - name: dst-storage
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: taskengine-service
+  namespace: network
+  labels:
+    app: taskengine
+spec:
+  type: ClusterIP # Use ClusterIP for internal routing (or change to LoadBalancer if exposing directly)
+  selector:
+    app: taskengine # Matches the labels on your deployment pods
+  ports:
+  - name: http
+    protocol: TCP
+    port: 80       # The port exposed outside the service cluster-wide
+    targetPort: 8080 # The HTTP port your .NET application listens on
+  - name: https
+    protocol: TCP
+    port: 443      # The port exposed outside the service cluster-wide
+    targetPort: 8443
+---

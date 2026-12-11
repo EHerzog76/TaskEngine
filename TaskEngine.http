@@ -1,0 +1,30 @@
+@TaskEngine_HostAddress = http://localhost:8080
+@TaskEngine_JobId = replace-with-job-id
+@TaskEngine_Authorization = Basic replace-with-base64-credentials
+
+### Enqueue a task with the global runtime limit
+POST {{TaskEngine_HostAddress}}/api/Tasks/enqueue
+Authorization: {{TaskEngine_Authorization}}
+Content-Type: application/json
+
+{
+  "runtime": "bash",
+  "command": "ping-test",
+  "arguments": ""
+}
+
+### Enqueue a task with a 30-second runtime override
+POST {{TaskEngine_HostAddress}}/api/Tasks/enqueue
+Authorization: {{TaskEngine_Authorization}}
+Content-Type: application/json
+
+{
+  "runtime": "bash",
+  "command": "ping-test",
+  "arguments": "",
+  "maxRuntime": 30
+}
+
+### Stop a queued or running task (admin role required)
+POST {{TaskEngine_HostAddress}}/api/Tasks/{{TaskEngine_JobId}}/stop
+Authorization: {{TaskEngine_Authorization}}

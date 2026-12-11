@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.git
+.gitignore
+*.user
+*.suo
+*.pfx
+*.key
+*.crt
+secrets/
+.env

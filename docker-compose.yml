@@ -1,0 +1,62 @@
+services:
+  taskengine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: taskengine:${VERSION:-latest}
+    container_name: taskengine
+    ports:
+      - "${HTTP_PORT:-8080}:${HTTP_PORT:-8080}"
+      - "${HTTPS_PORT:-8443}:${HTTPS_PORT:-8443}"
+    environment:
+      DOTNET_RUNNING_IN_CONTAINER: "true"
+      HTTP_PORT: "${HTTP_PORT:-8080}"
+      HTTPS_PORT: "${HTTPS_PORT:-8443}"
+      MAX_FILE_SIZE_BYTES: "${MAX_FILE_SIZE_BYTES:-104857600}"
+      MAX_CONCURRENT_PROCESSES: "${MAX_CONCURRENT_PROCESSES:-4}"
+      TASKENGINE__MAXRUNTIME: "${TASKENGINE_MAXRUNTIME:-3600}"
+      TASKENGINE__MAXALLOWEDRUNTIME: "${TASKENGINE_MAXALLOWEDRUNTIME:-86400}"
+      TASKENGINE__HOUSEKEEPINGINTERVAL: "${TASKENGINE_HOUSEKEEPINGINTERVAL:-00:10:00}"
+      TASKENGINE__TASKRETENTIONPERIOD: "${TASKENGINE_TASKRETENTIONPERIOD:-2.00:00:00}"
+      TASKENGINE__BASEPATHS__0: "${TASKENGINE_BASEPATHS_0:-/scripts}"
+      TASKENGINE__ALLOWEDRUNTIMES__perl: "${TASKENGINE_ALLOWEDRUNTIMES_PERL:-/usr/bin/perl}"
+      TASKENGINE__ALLOWEDRUNTIMES__python3: "${TASKENGINE_ALLOWEDRUNTIMES_PYTHON3:-/usr/bin/python3}"
+      TASKENGINE__ALLOWEDRUNTIMES__pws: "${TASKENGINE_ALLOWEDRUNTIMES_PWS:-/usr/local/bin/pws}"
+      TASKENGINE__PREDEFINEDCOMMANDS__snmp-discover: "${TASKENGINE_PREDEFINEDCOMMANDS_SNMP_DISCOVER:-/scripts/snmp-discover.sh}"
+      TASKENGINE__PREDEFINEDCOMMANDS__ping-test: "${TASKENGINE_PREDEFINEDCOMMANDS_PING_TEST:-/scripts/ping-test.sh}"
+      CERT_DIR: "${CERT_DIR:-/etc/tls}"
+      UPLOAD_DIR: "${UPLOAD_DIR:-/uploads}"
+      ELASTICSEARCH_URI: "http://localhost:9200"
+      ELASTIC_INDEX_PREFIX: "logs-taskengine"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:?Set ADMIN_USERNAME}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}"
+      VIEWER_USERNAME: "${VIEWER_USERNAME:?Set VIEWER_USERNAME}"
+      VIEWER_PASSWORD: "${VIEWER_PASSWORD:?Set VIEWER_PASSWORD}"
+      OIDC_AUTHORITY: "${OIDC_AUTHORITY:-}"
+      OIDC_AUDIENCE: "${OIDC_AUDIENCE:-}"
+      OIDC_ROLE_CLAIM: "${OIDC_ROLE_CLAIM:-role}"
+      OIDC_REQUIRE_HTTPS_METADATA: "${OIDC_REQUIRE_HTTPS_METADATA:-true}"
+      OIDC_SKIP_TLS_VERFY: "${OIDC_SKIP_TLS_VERFY:-false}"
+    volumes:
+      - ./uploads_data:${UPLOAD_DIR:-/uploads}
+      # Mount certificate directory from host or secret management system
+      - ./certs:${CERT_DIR:-/etc/tls}:ro
+    # Run as non-root user (matches Dockerfile user uid/gid)
+    user: "1000:1000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:${HTTP_PORT:-8080}/healthz/ready || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+#volumes:
+#  uploads_data:
+#    driver: local
